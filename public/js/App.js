@@ -164,6 +164,7 @@ function App() {
   const secaoAtual = SECOES.find((s) => s.chave === secaoAtiva);
   return (
     <div className="flex min-h-screen flex-col">
+      <FundoFluxos />
       <Header />
       <BarraCarregamento ativo={carregando} />
       <div className="mx-auto flex w-full max-w-[96rem] flex-1">
@@ -178,10 +179,13 @@ function App() {
           </nav>
           <MenuCompacto secoes={SECOES} ativa={secaoAtiva} aoSelecionar={selecionarSecao} />
           {carregando && !ultimoResumo.current && !erro && <AvisoPrimeiraCarga />}
-          <div className="mb-6 rounded-2xl bg-gradient-to-br from-[#30206d] via-[#57269b] to-[#0b7f8c] p-6 text-white shadow-lg sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-purple-100">Conhecimento · infraestrutura · cooperação</p>
-            <h2 className="mt-3 max-w-3xl text-2xl font-bold sm:text-4xl">Conheça a infraestrutura que impulsiona a ciência na Bahia</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-purple-50 sm:text-base">Uma porta de entrada para descobrir laboratórios, equipamentos e competências, comparar VIP e PNIPE e encontrar oportunidades de uso compartilhado.</p>
+          <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-[#30206d] via-[#57269b] to-[#0b7f8c] p-6 text-white shadow-lg sm:p-8">
+            <FundoFluxos variante="destaque" />
+            <div className="relative">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-purple-100">Conhecimento · infraestrutura · cooperação</p>
+              <h2 className="mt-3 max-w-3xl text-2xl font-bold sm:text-4xl">Conheça a infraestrutura que impulsiona a ciência na Bahia</h2>
+              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-purple-50 sm:text-base">Uma porta de entrada para descobrir laboratórios, equipamentos e competências, comparar VIP e PNIPE e encontrar oportunidades de uso compartilhado.</p>
+            </div>
           </div>
 
         {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} aoNavegarHierarquia={navegarPelaTrilha} /> : <>
