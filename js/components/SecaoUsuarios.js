@@ -10,7 +10,7 @@ function SecaoUsuarios({ dados, carregando, aoAbrirLaboratorio }) {
   return (
     <section>
       <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#57269b]">Painel 5</p>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#57269b]">Painel 6</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Usuários</h2>
         <p className="mt-1 text-sm text-slate-500">Pessoas vinculadas aos laboratórios do VIP e do PNIPE, com identificação de usuários e coordenadores.</p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -27,7 +27,7 @@ function SecaoUsuarios({ dados, carregando, aoAbrirLaboratorio }) {
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {dados.usuarios.map((usuario) => {
-          const perfilUrl = usuario.pesquisador_lattes_id ? `${perfilBase}/researcher?lattes_id=${encodeURIComponent(usuario.pesquisador_lattes_id)}` : null;
+          const perfilUrl = usuario.pesquisador_id ? `${perfilBase}/pesquisadores/${encodeURIComponent(usuario.pesquisador_id)}` : null;
           const fotoUrl = usuario.pesquisador_lattes_id && usuario.pesquisador_nome
             ? `${apiBase}/ResearcherData/Image?name=${encodeURIComponent(usuario.pesquisador_nome)}`
             : null;

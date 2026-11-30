@@ -89,15 +89,18 @@ Obs.demo = (function () {
 
   async function carregar() {
     if (cache) return cache;
-    const [pnipeResposta, vipResposta, pesquisadoresResposta] = await Promise.all([
+    const [pnipeResposta, vipResposta, pesquisadoresResposta, municipiosResposta] = await Promise.all([
       fetch(arquivoDados('dados/pnipe.json')), fetch(arquivoDados('dados/vip.json')), fetch(arquivoDados('dados/pesquisadores.json')).catch(() => null),
+      fetch(arquivoDados('dados/municipios.json')).catch(() => null),
     ]);
     if (!pnipeResposta.ok) throw new Error('Não foi possível carregar os dados do PNIPE.');
     if (!vipResposta.ok) throw new Error('Não foi possível carregar os dados do VIP.');
-    const [pnipe, vip, pesquisadoresLista] = await Promise.all([
+    const [pnipe, vip, pesquisadoresLista, municipiosDoc] = await Promise.all([
       pnipeResposta.json(), vipResposta.json(),
       pesquisadoresResposta?.ok ? pesquisadoresResposta.json() : Promise.resolve([]),
+      municipiosResposta?.ok ? municipiosResposta.json() : Promise.resolve(null),
     ]);
+    const municipios = new Map((municipiosDoc?.municipios || []).map((m) => [chaveMunicipio(m.nome), m]));
     const pesquisadores = {
       lista: pesquisadoresLista || [],
       porNome: new Map((pesquisadoresLista || []).map((p) => [normalizar(p.nome), p])),
@@ -141,8 +144,64 @@ Obs.demo = (function () {
     const equipamentosVip = vip.equipamentos.map((e) => preparar({
       ...e, id: `vip:equip:${e.id}`, id_origem: String(e.id), fonte: 'vip', tipo: 'equipamento',
     }, pesquisadores));
-    cache = [...laboratoriosVip, ...equipamentosVip, ...laboratoriosPnipe, ...equipamentosPnipe];
+    cache = [...laboratoriosVip, ...equipamentosVip, ...laboratoriosPnipe, ...equipamentosPnipe]
+      .map((item) => localizar(item, municipios));
     return cache;
+  }
+
+  // Nomes de cidade chegam com grafias variadas ("FEIRA DE SANTANA", "Bahia - Salvador");
+  // a chave abaixo os liga ao município do IBGE e ao território de identidade.
+  function chaveMunicipio(nome) {
+    return normalizar(nome).replace(/^bahia\s*-\s*/, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function localizar(item, municipios) {
+    const municipio = municipios.get(chaveMunicipio(item.cidade));
+    if (!municipio) return item;
+    return { ...item, cidade: municipio.nome, municipio_id: municipio.id,
+      territorio_id: municipio.territorio_id, territorio: municipio.territorio };
+  }
+
+  // Árvore Território de identidade → Município → Instituição → Laboratório → Equipamento.
+  // Um laboratório aparece mesmo quando só um equipamento dele atende aos filtros.
+  function montarArvore(itens, catalogo) {
+    const labsDoCatalogo = new Map(catalogo.filter((i) => i.tipo === 'laboratorio')
+      .map((i) => [`${i.fonte}:${i.laboratorio_id}`, i]));
+    const raiz = new Map();
+    const no = (mapa, chave, criar) => {
+      if (!mapa.has(chave)) mapa.set(chave, { ...criar(), laboratorios: 0, equipamentos: 0, filhos: new Map() });
+      return mapa.get(chave);
+    };
+    itens.forEach((item) => {
+      const territorio = no(raiz, item.territorio_id || '?', () => ({
+        nivel: 'territorio', id: item.territorio_id || '', nome: item.territorio || 'Território não identificado' }));
+      const municipio = no(territorio.filhos, item.municipio_id || normalizar(item.cidade) || '?', () => ({
+        nivel: 'municipio', id: item.municipio_id || '', nome: item.cidade || 'Município não informado' }));
+      const instituicao = no(municipio.filhos, item.instituicao || '?', () => ({
+        nivel: 'instituicao', id: item.instituicao || '', nome: item.instituicao || 'Instituição não informada',
+        nomeCompleto: item.instituicao_nome || '' }));
+      const chaveLab = `${item.fonte}:${item.laboratorio_id || item.id_origem}`;
+      const labNovo = !instituicao.filhos.has(chaveLab);
+      const lab = no(instituicao.filhos, chaveLab, () => {
+        const labItem = item.tipo === 'laboratorio' ? item : labsDoCatalogo.get(chaveLab);
+        return { nivel: 'laboratorio', id: chaveLab, nome: labItem?.nome || item.laboratorio || 'Laboratório não informado',
+          fonte: item.fonte, item: labItem || null };
+      });
+      const caminho = [territorio, municipio, instituicao, lab];
+      if (labNovo) caminho.forEach((n) => { n.laboratorios += 1; });
+      if (item.tipo === 'laboratorio') {
+        lab.item = item;
+      } else {
+        caminho.forEach((n) => { n.equipamentos += 1; });
+        lab.filhos.set(item.id, { nivel: 'equipamento', id: item.id, nome: item.nome, item, laboratorios: 0, equipamentos: 1, filhos: new Map() });
+      }
+    });
+    const ordenarPorTamanho = (a, b) => (b.laboratorios + b.equipamentos) - (a.laboratorios + a.equipamentos)
+      || a.nome.localeCompare(b.nome, 'pt-BR');
+    const ordenarPorNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+    const finalizar = (mapa) => [...mapa.values()].map(({ filhos, ...n }) => ({ ...n, filhos: finalizar(filhos) }))
+      .sort((a, b) => (['territorio', 'municipio'].includes(a.nivel) ? ordenarPorTamanho(a, b) : ordenarPorNome(a, b)));
+    return finalizar(raiz);
   }
 
   function opcoesFrequentes(itens, chave, limite = 160) {
@@ -194,6 +253,7 @@ Obs.demo = (function () {
     const situacao = params.get('status') || '';
     const laboratorio = params.get('laboratorio') || '';
     const cidade = normalizar(params.get('cidade') || '');
+    const territorio = params.get('territorio') || '';
     const busca = normalizar(params.get('q') || '');
     const limite = Math.min(500, Math.max(24, Number(params.get('limite')) || 180));
     const catalogo = await carregar();
@@ -208,6 +268,7 @@ Obs.demo = (function () {
       if (situacao && item.status !== (situacao === 'inativo' ? 'I' : 'A')) return false;
       if (laboratorio && String(item.laboratorio_id || '') !== laboratorio) return false;
       if (cidade && normalizar(item.cidade) !== cidade) return false;
+      if (territorio && item.territorio_id !== territorio) return false;
       return !busca || normalizar(textoBusca(item)).includes(busca);
     });
     itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -241,6 +302,7 @@ Obs.demo = (function () {
       total: itens.length, exibidos: Math.min(limite, itens.length), itens: itens.slice(0, limite), pontos, municipios,
       itemPorId: Object.fromEntries(itens.slice(0, limite).map((i) => [i.id, i])),
       instituicoes: agregarInstituicoes(itens),
+      arvore: montarArvore(itens, catalogo),
       kpi: { laboratorios, equipamentos, fontes: new Set(itens.map((i) => i.fonte)).size, instituicoes: new Set(itens.map((i) => i.instituicao)).size },
       porFonte: { vip: itens.filter((i) => i.fonte === 'vip').length, pnipe: itens.filter((i) => i.fonte === 'pnipe').length },
       filtros: {

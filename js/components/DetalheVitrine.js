@@ -40,11 +40,11 @@ function FormularioContato({ item }) {
   </form>;
 }
 
-function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos }) {
+function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos, aoNavegarHierarquia }) {
   if (!item) return null;
   const baseObservatorio = VIP_CONFIG.observatorioBase.replace(/\/$/, '');
   const lattesId = item.pesquisador_lattes_id || (String(item.lattes || '').match(/\d{10,}/) || [])[0];
-  const perfilUrl = lattesId ? `${baseObservatorio}/researcher?lattes_id=${encodeURIComponent(lattesId)}` : null;
+  const perfilUrl = item.pesquisador_id ? `${baseObservatorio}/pesquisadores/${encodeURIComponent(item.pesquisador_id)}` : null;
   const apiBase = (VIP_CONFIG.observatorioApiBase || `${baseObservatorio}/api`).replace(/\/$/, '');
   const fotoPesquisador = lattesId && item.pesquisador_nome
     ? `${apiBase}/ResearcherData/Image?name=${encodeURIComponent(item.pesquisador_nome)}`
@@ -63,7 +63,8 @@ function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos }) {
   ];
   return <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <div className="border-b border-slate-200 p-5 sm:p-7">
-      <button type="button" onClick={aoVoltar} className="mb-5 text-sm font-bold text-[#57269b] hover:underline">← Voltar ao painel</button>
+      <button type="button" onClick={aoVoltar} className="mb-3 text-sm font-bold text-[#57269b] hover:underline">← Voltar ao painel</button>
+      <TrilhaHierarquia item={item} aoNavegar={aoNavegarHierarquia} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div><div className="flex flex-wrap items-center gap-2"><SeloFonte fonte={item.fonte} /><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${item.status === 'I' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.status === 'I' ? 'Inativo' : 'Ativo'}</span></div>
           <p className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">Painel {item.tipo === 'equipamento' ? 'Equipamento' : 'Laboratório'}</p>

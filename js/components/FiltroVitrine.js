@@ -1,8 +1,9 @@
-const FILTROS_VITRINE_VAZIOS = { fonte: 'todos', instituicao: '', tema: '', area: '', tecnica: '', status: '', cidade: '', laboratorio: '', laboratorioNome: '', papel: '', q: '' };
+const FILTROS_VITRINE_VAZIOS = { fonte: 'todos', instituicao: '', tema: '', area: '', tecnica: '', status: '', territorio: '', territorioNome: '', cidade: '', laboratorio: '', laboratorioNome: '', papel: '', q: '' };
+const FILTROS_SO_DE_EXIBICAO = new Set(['laboratorioNome', 'territorioNome']);
 
 function paramsDaVitrine(filtros, tipo = 'todos') {
   const params = new URLSearchParams();
-  Object.entries(filtros).forEach(([chave, valor]) => chave !== 'laboratorioNome' && valor && valor !== 'todos' && params.set(chave, valor));
+  Object.entries(filtros).forEach(([chave, valor]) => !FILTROS_SO_DE_EXIBICAO.has(chave) && valor && valor !== 'todos' && params.set(chave, valor));
   if (filtros.fonte && filtros.fonte !== 'todos') params.set('fonte', filtros.fonte);
   if (tipo && tipo !== 'todos') params.set('tipo', tipo);
   params.set('limite', '240');
@@ -96,6 +97,10 @@ function FiltroVitrine({ filtros, opcoes, aoMudar, mostrarSituacao, modoUsuarios
         </label>
       </div>
       <FaixaInstituicoes valor={filtros.instituicao} instituicoes={opcoes.instituicoes} aoMudar={(valor) => mudar('instituicao', valor)} />
+      {!modoUsuarios && filtros.territorio && <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
+        <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">Território: {filtros.territorioNome || filtros.territorio}</span>
+        <button type="button" onClick={() => aoMudar({ ...filtros, territorio: '', territorioNome: '' })} className="rounded-full px-2 py-1 text-sm font-bold text-slate-500 hover:bg-slate-100" aria-label={`Remover filtro do território ${filtros.territorioNome || filtros.territorio}`}>×</button>
+      </div>}
       {!modoUsuarios && filtros.cidade && <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
         <span className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800">Município: {filtros.cidade}</span>
         <button type="button" onClick={() => mudar('cidade', '')} className="rounded-full px-2 py-1 text-sm font-bold text-slate-500 hover:bg-slate-100" aria-label={`Remover filtro do município ${filtros.cidade}`}>×</button>
