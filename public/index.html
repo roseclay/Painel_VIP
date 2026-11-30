@@ -6,9 +6,23 @@
     <title>Vitrine de infraestrutura de pesquisa • VIP + PNIPE</title>
     <!-- Tailwind via CDN (Play CDN): compila as classes utilitárias no navegador, sem etapa de build. -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lexend: mesma fonte do portal e do SIMCC do Observatório. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&display=swap" rel="stylesheet" />
     <style>
       body {
-        background-color: #f2f7fb;
+        background-color: #f5f5f5;
+        font-family: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+      }
+      /* Barra de carregamento indeterminada (vai e volta sob o cabeçalho). */
+      @keyframes vip-carregando {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(300%); }
+      }
+      .barra-carregamento { animation: vip-carregando 1.1s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .barra-carregamento { animation-duration: 3s; }
       }
     </style>
   </head>
@@ -22,7 +36,7 @@
     <script src="js/config.js?v=20261130a"></script>
     <script src="js/lib/formato.js"></script>
     <script src="js/lib/cores.js"></script>
-    <script src="js/lib/demo.js?v=20261130a"></script>
+    <script src="js/lib/demo.js?v=20261130d"></script>
     <script src="js/lib/api.js?v=20261119a"></script>
     <script src="js/lib/esquema.js"></script>
     <!-- Componentes e App: JSX, transformado no navegador pelo Babel standalone. -->
@@ -34,10 +48,10 @@
     <script type="text/babel" data-presets="react" src="js/components/BarraLista.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/GraficoColunas.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/Indicadores.js"></script>
-    <script type="text/babel" data-presets="react" src="js/components/MenuLateral.js?v=20261104b"></script>
+    <script type="text/babel" data-presets="react" src="js/components/MenuLateral.js?v=20261130d"></script>
     <script type="text/babel" data-presets="react" src="js/components/FiltroGlobal.js"></script>
-    <script type="text/babel" data-presets="react" src="js/components/FiltroVitrine.js?v=20261130a"></script>
-    <script type="text/babel" data-presets="react" src="js/components/SecaoVitrine.js?v=20261104"></script>
+    <script type="text/babel" data-presets="react" src="js/components/FiltroVitrine.js?v=20261130d"></script>
+    <script type="text/babel" data-presets="react" src="js/components/SecaoVitrine.js?v=20261130d"></script>
     <script type="text/babel" data-presets="react" src="js/components/SecaoInstituicoes.js?v=20261116f"></script>
     <script type="text/babel" data-presets="react" src="js/components/ArvoreInfraestrutura.js?v=20261130c"></script>
     <script type="text/babel" data-presets="react" src="js/components/MapaVitrine.js?v=20261130a"></script>
@@ -53,6 +67,6 @@
     <script type="text/babel" data-presets="react" src="js/components/CorrelacaoPnipe.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/LigacaoPnipe.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/SecaoBanco.js"></script>
-    <script type="text/babel" data-presets="react" src="js/App.js?v=20261130a"></script>
+    <script type="text/babel" data-presets="react" src="js/App.js?v=20261130e"></script>
   </body>
 </html>

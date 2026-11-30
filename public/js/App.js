@@ -12,14 +12,40 @@ function secaoDoHash() {
   return SECOES.some((s) => s.chave === chave) ? chave : 'laboratorios';
 }
 
+// Barra fina e animada logo abaixo do cabeçalho enquanto os dados chegam; na primeira carga
+// também mostra um aviso, porque o catálogo completo (VIP + PNIPE) leva alguns segundos.
+function BarraCarregamento({ ativo }) {
+  return <>
+    <div className={`fixed inset-x-0 top-16 z-30 h-1 overflow-hidden transition-opacity duration-300 ${ativo ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      role="progressbar" aria-label="Carregando dados" aria-hidden={!ativo}>
+      <div className="h-full w-full bg-[#559FB8]/20"><div className="barra-carregamento h-full w-1/3 rounded-full bg-[#559FB8]" /></div>
+    </div>
+    <p className="sr-only" aria-live="polite">{ativo ? 'Carregando dados da vitrine…' : ''}</p>
+  </>;
+}
+
+function AvisoPrimeiraCarga() {
+  return <div className="mb-4 flex items-center gap-3 rounded-xl border border-[#559FB8]/30 bg-[#559FB8]/10 px-4 py-3 text-sm text-[#2f6f86]">
+    <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#559FB8] border-t-transparent" aria-hidden="true" />
+    Carregando laboratórios e equipamentos do VIP e do PNIPE…
+  </div>;
+}
+
 function App() {
-  const { useState, useEffect } = React;
+  const { useState, useEffect, useRef } = React;
   const [secaoAtiva, setSecaoAtiva] = useState(secaoDoHash);
   const [filtros, setFiltros] = useState(FILTROS_VITRINE_VAZIOS);
   const [dados, setDados] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [itemAberto, setItemAberto] = useState(null);
+  // Últimas opções de filtro e último resumo recebidos: continuam na tela enquanto uma nova
+  // consulta carrega, para os seletores não "esvaziarem" (causa do filtro que parecia falhar).
+  const ultimasOpcoes = useRef({ vitrine: {}, usuarios: {} });
+  const ultimoResumo = useRef(null);
+  const modoOpcoes = secaoAtiva === 'usuarios' ? 'usuarios' : 'vitrine';
+  if (dados?.filtros) ultimasOpcoes.current[dados.usuarios ? 'usuarios' : 'vitrine'] = dados.filtros;
+  if (dados?.resumo) ultimoResumo.current = dados.resumo;
 
   useEffect(() => {
     const aoMudarHash = async () => {
@@ -135,20 +161,33 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  const secaoAtual = SECOES.find((s) => s.chave === secaoAtiva);
   return (
     <div className="flex min-h-screen flex-col">
       <Header />
-      <div className="mx-auto w-full max-w-[96rem] flex-1 px-4 py-6 sm:px-6 lg:py-8">
-        <div className="mb-6 rounded-2xl bg-gradient-to-br from-[#30206d] via-[#57269b] to-[#0b7f8c] p-6 text-white shadow-lg sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-purple-100">Conhecimento · infraestrutura · cooperação</p>
-          <h2 className="mt-3 max-w-3xl text-2xl font-bold sm:text-4xl">Conheça a infraestrutura que impulsiona a ciência na Bahia</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-purple-50 sm:text-base">Uma porta de entrada para descobrir laboratórios, equipamentos e competências, comparar VIP e PNIPE e encontrar oportunidades de uso compartilhado.</p>
-        </div>
+      <BarraCarregamento ativo={carregando} />
+      <div className="mx-auto flex w-full max-w-[96rem] flex-1">
+        <MenuLateral secoes={SECOES} ativa={secaoAtiva} aoSelecionar={selecionarSecao} />
+        <div className="min-w-0 flex-1 px-4 pb-12 pt-4 md:px-8">
+          <nav aria-label="Você está em" className="mb-4 flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-neutral-500">
+            <a href={(VIP_CONFIG.observatorioBase || '').replace(/\/simcc\/?$/, '/') || '/'} className="hidden hover:text-neutral-900 sm:inline">Observatório</a>
+            <span aria-hidden="true" className="hidden sm:inline">›</span>
+            <button type="button" onClick={() => selecionarSecao('laboratorios')} className="shrink-0 hover:text-neutral-900">Vitrine</button>
+            <span aria-hidden="true">›</span>
+            <span className="truncate font-medium text-neutral-900">{itemAberto ? itemAberto.nome : secaoAtual?.rotulo}</span>
+          </nav>
+          <MenuCompacto secoes={SECOES} ativa={secaoAtiva} aoSelecionar={selecionarSecao} />
+          {carregando && !ultimoResumo.current && !erro && <AvisoPrimeiraCarga />}
+          <div className="mb-6 rounded-2xl bg-gradient-to-br from-[#30206d] via-[#57269b] to-[#0b7f8c] p-6 text-white shadow-lg sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-purple-100">Conhecimento · infraestrutura · cooperação</p>
+            <h2 className="mt-3 max-w-3xl text-2xl font-bold sm:text-4xl">Conheça a infraestrutura que impulsiona a ciência na Bahia</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-purple-50 sm:text-base">Uma porta de entrada para descobrir laboratórios, equipamentos e competências, comparar VIP e PNIPE e encontrar oportunidades de uso compartilhado.</p>
+          </div>
 
         {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} aoNavegarHierarquia={navegarPelaTrilha} /> : <>
-          <FiltroVitrine filtros={filtros} opcoes={dados?.filtros || {}} aoMudar={setFiltros} mostrarSituacao={secaoAtiva === 'equipamentos'} modoUsuarios={secaoAtiva === 'usuarios'} />
-          <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-            <MenuLateral secoes={SECOES} ativa={secaoAtiva} aoSelecionar={selecionarSecao} />
+          <FiltroVitrine filtros={filtros} opcoes={dados?.filtros || ultimasOpcoes.current[modoOpcoes]} aoMudar={setFiltros} mostrarSituacao={secaoAtiva === 'equipamentos'} modoUsuarios={secaoAtiva === 'usuarios'} />
+          {secaoAtiva !== 'usuarios' && <div className="mt-6"><BlocosResumo resumo={dados?.resumo || ultimoResumo.current} ativa={secaoAtiva} carregando={carregando} aoSelecionar={selecionarSecao} /></div>}
+          <div className="mt-6 min-w-0">
             <main className="min-w-0">
               {erro && <EstadoVazio titulo="Não foi possível consultar a vitrine." descricao={erro} />}
               {!erro && secaoAtiva === 'laboratorios' && <SecaoVitrine dados={dados?.itens ? dados : null} carregando={carregando} aoAbrir={abrirItem} tipo="laboratorio" />}
@@ -160,6 +199,7 @@ function App() {
             </main>
           </div>
         </>}
+        </div>
       </div>
       <Footer />
     </div>
