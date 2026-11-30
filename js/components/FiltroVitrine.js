@@ -15,14 +15,15 @@ function GrupoBotoes({ titulo, valor, opcoes, aoMudar }) {
     <fieldset>
       <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{titulo}</legend>
       <div className="flex flex-wrap gap-2">
-        {opcoes.map((opcao) => (
-          <button key={opcao.valor} type="button" aria-pressed={valor === opcao.valor} onClick={() => aoMudar(opcao.valor)}
+        {opcoes.map((opcao) => {
+          const vazio = opcao.total === 0 && valor !== opcao.valor;
+          return <button key={opcao.valor} type="button" aria-pressed={valor === opcao.valor} onClick={() => aoMudar(opcao.valor)}
             className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${valor === opcao.valor
               ? 'border-[#57269b] bg-[#57269b] text-white shadow-sm'
-              : 'border-slate-200 bg-white text-slate-600 hover:border-[#57269b] hover:text-[#57269b]'}`}>
-            {opcao.rotulo}
-          </button>
-        ))}
+              : 'border-slate-200 bg-white text-slate-600 hover:border-[#57269b] hover:text-[#57269b]'} ${vazio ? 'opacity-50' : ''}`}>
+            {opcao.rotulo}{typeof opcao.total === 'number' && <span className={`ml-1.5 text-xs ${valor === opcao.valor ? 'text-white/80' : 'text-slate-400'}`}>{Obs.formato.numero(opcao.total)}</span>}
+          </button>;
+        })}
       </div>
     </fieldset>
   );
@@ -67,12 +68,16 @@ function FaixaInstituicoes({ valor, instituicoes, aoMudar }) {
 }
 
 function SeletorFiltro({ rotulo, valor, opcoes, placeholder, aoMudar }) {
+  // O valor escolhido continua visível mesmo que não esteja entre as opções do momento
+  // (por exemplo, enquanto os dados recarregam); antes ele "sumia" e parecia desmarcado.
+  const lista = (opcoes || []).map((opcao) => (typeof opcao === 'string' ? { valor: opcao, rotulo: opcao } : opcao));
+  if (valor && !lista.some((opcao) => opcao.valor === valor)) lista.unshift({ valor, rotulo: valor, total: 0 });
   return (
     <label className="min-w-0">
       <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{rotulo}</span>
-      <select value={valor} onChange={(e) => aoMudar(e.target.value)} className="w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
+      <select value={valor} onChange={(e) => aoMudar(e.target.value)} className={`w-full min-w-0 max-w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm ${valor ? 'border-[#57269b] ring-1 ring-purple-100' : 'border-slate-200'}`}>
         <option value="">{placeholder}</option>
-        {(opcoes || []).map((opcao) => {
+        {lista.map((opcao) => {
           const item = typeof opcao === 'string' ? { valor: opcao, rotulo: opcao } : opcao;
           return <option key={item.valor} value={item.valor}>{item.rotulo || item.valor}{item.total ? ` (${item.total})` : ''}</option>;
         })}
@@ -114,11 +119,13 @@ function FiltroVitrine({ filtros, opcoes, aoMudar, mostrarSituacao, modoUsuarios
           opcoes={[{ valor: '', rotulo: 'Todos' }, { valor: 'coordenador', rotulo: 'Coordenadores' }, { valor: 'usuario', rotulo: 'Usuários' }]} />
       </div>}
       {!modoUsuarios && <div className="mt-4 border-t border-slate-100 pt-4">
-        <GrupoBotoes titulo="Filtre por grande área" valor={filtros.tema} aoMudar={(valor) => mudar('tema', valor)}
+        {/* A área de atuação depende da grande área: ao trocar a grande área, ela é limpa. */}
+        <GrupoBotoes titulo="Filtre por grande área" valor={filtros.tema} aoMudar={(valor) => aoMudar({ ...filtros, tema: valor, area: '' })}
           opcoes={[{ valor: '', rotulo: 'Todas as áreas' }, ...(opcoes.temas || [])]} />
+        <p className="mt-2 text-xs text-slate-500">Um laboratório ou equipamento pode atender a mais de uma grande área e aparece em cada uma delas.</p>
       </div>}
       {!modoUsuarios && <div className={`mt-4 grid gap-3 ${mostrarSituacao ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
-        <SeletorFiltro rotulo="Área de atuação" valor={filtros.area} opcoes={opcoes.areas} placeholder="Todas as áreas" aoMudar={(valor) => mudar('area', valor)} />
+        <SeletorFiltro rotulo={filtros.tema ? 'Área de atuação (dentro da grande área)' : 'Área de atuação'} valor={filtros.area} opcoes={opcoes.areas} placeholder="Todas as áreas" aoMudar={(valor) => mudar('area', valor)} />
         <SeletorFiltro rotulo="Técnica principal" valor={filtros.tecnica} opcoes={opcoes.tecnicas} placeholder="Todas as técnicas" aoMudar={(valor) => mudar('tecnica', valor)} />
         {mostrarSituacao && <SeletorFiltro rotulo="Situação do equipamento" valor={filtros.status}
           opcoes={[{ valor: 'ativo', rotulo: 'Ativo' }, { valor: 'inativo', rotulo: 'Inativo' }]}

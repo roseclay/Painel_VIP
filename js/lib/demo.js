@@ -6,24 +6,56 @@ Obs.demo = (function () {
   // Grandes áreas apresentadas no mesmo vocabulário do painel da SNCT.
   // A classificação é derivada dos textos de área, técnica e descrição
   // porque VIP e PNIPE não usam uma taxonomia única neste campo.
+  // As expressões são aplicadas ao texto sem acentos e em minúsculas, sempre no início de palavra
+  // (\b), para que "parte" não conte como Artes nem "biotecnologia" como Engenharias.
   const temas = [
-    ['agrarias', 'Ciências Agrárias', /agr[aá]r|agro|agric|solo|animal|veterin|alimento|pesca|aquic|zootec/i],
-    ['biologicas', 'Ciências Biológicas', /biolog|biodivers|ecolog|bot[aâ]nic|zoolog|fauna|flora|gen[eé]tic|microbiol/i],
-    ['saude', 'Ciências da Saúde', /sa[uú]de|medic|farm[aá]|odont|enferm|epidemi|imun|fisiolog|nutri/i],
-    ['exatas', 'Ciências Exatas e da Terra', /qu[ií]mic|f[ií]sic|matem[aá]t|geolog|geof[ií]sic|ocean|meteor|estat[ií]st/i],
-    ['humanas', 'Ciências Humanas', /human|educa|hist[oó]r|filosof|sociolog|antropolog|psicolog|geograf/i],
-    ['sociais', 'Ciências Sociais Aplicadas', /direito|econom|administra|comunica|arquitet|urban|planejamento|turismo/i],
-    ['engenharias', 'Engenharias', /engenh|tecnolog|computa|rob[oó]t|automa|materia|ind[uú]str|constru|energia|solar|e[oó]lic|petr[oó]leo|g[aá]s/i],
-    ['letras_artes', 'Linguística, Letras e Artes', /lingu[ií]st|letras|literat|arte|m[uú]sic|design|voz|performance/i],
-    ['multidisciplinar', 'Multidisciplinar', /multidisciplin|interdisciplin|sustent|ambient/i],
+    ['agrarias', 'Ciências Agrárias', /\b(agrar|agro|agric|solos?\b|animal|animais|veterin|aliment|pesca|aquic|zootec|fitopatol|entomolog)/],
+    ['biologicas', 'Ciências Biológicas', /\b(biolog|biodivers|ecolog|botanic|zoolog|fauna|flora|genetic|genomic|microbiol|biotec|bioquimic|citogenet|parasitol|bioinformat)/],
+    ['saude', 'Ciências da Saúde', /\b(saude|medic|farmac|odont|enferm|epidemi|imun|fisiolog|nutri|clinic|patolog|periodont)/],
+    ['exatas', 'Ciências Exatas e da Terra', /\b(quimic|fisica|matemat|geolog|geofisic|geocienc|oceano|meteor|estatist|astron|computacao)/],
+    ['humanas', 'Ciências Humanas', /\b(human|educa|histor|filosof|sociolog|antropolog|psicolog|geograf|arqueolog)/],
+    ['sociais', 'Ciências Sociais Aplicadas', /\b(direito|econom|administra|comunica|arquitet|urban|planejamento|turismo|arquivolog|museolog|ciencia da informacao)/],
+    ['engenharias', 'Engenharias', /\b(engenh|tecnolog|robot|automa|materiais|industr|constru|concreto|energia|bioenerg|solar|eolic|petroleo|gas\b|nanotec)/],
+    ['letras_artes', 'Linguística, Letras e Artes', /\b(linguist|letras|literat|artes?\b|music|musicolog|etnomusic|design|danca|teatro|cinema)/],
+    ['multidisciplinar', 'Multidisciplinar', /\b(multidisciplin|interdisciplin|sustentab|ambient)/],
   ];
   let cache;
   let cacheUsuarios;
   const normalizar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const lista = (s) => [...new Set(String(s || '').split(/[;\n|]+/).map((v) => v.trim()).filter((v) => v.length > 2))];
+  // Separa áreas por ; | quebra de linha e também por vírgula fora de parênteses
+  // ("Ciências Biológicas, Agronomia, Medicina" vira três áreas).
+  function dividir(texto) {
+    const partes = [];
+    let atual = '';
+    let profundidade = 0;
+    for (const c of String(texto || '')) {
+      if (c === '(') profundidade += 1;
+      if (c === ')') profundidade = Math.max(0, profundidade - 1);
+      if (/[;\n|]/.test(c) || (c === ',' && profundidade === 0)) { partes.push(atual); atual = ''; } else atual += c;
+    }
+    partes.push(atual);
+    return partes;
+  }
+  const lista = (s) => {
+    const vistos = new Set();
+    return dividir(s).map((v) => v.trim().replace(/[.,;:\s]+$/, '')).filter((v) => {
+      const chave = normalizar(v);
+      if (v.length <= 2 || vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    });
+  };
   const textoBusca = (i) => [i.nome, i.sigla, i.instituicao, i.instituicao_nome, i.cidade, i.descricao,
     i.areas, i.tecnicas, i.modelo, i.marca, i.laboratorio, i.contato, i.denominacoes].filter(Boolean).join(' ');
-  const tema = (item) => temas.find(([, , re]) => re.test(textoBusca(item)))?.[0] || 'outros';
+  // Só os campos científicos entram na classificação (nunca instituição, cidade ou contato).
+  const textoTema = (i) => normalizar([i.nome, i.descricao, i.areas, i.tecnicas, i.laboratorio, i.denominacoes, i.palavras_chave]
+    .filter(Boolean).join(' '));
+  // Um item pode servir a várias grandes áreas; todas as que casam são guardadas.
+  const temasDoItem = (item) => {
+    const texto = textoTema(item);
+    const achados = temas.filter(([, , re]) => re.test(texto)).map(([chave]) => chave);
+    return achados.length ? achados : ['outros'];
+  };
   const status = (valor) => valor === false || /^(i|inativo|false|0)$/i.test(String(valor || '')) ? 'I' : 'A';
   const arquivoDados = (caminho) => `${caminho}?v=${encodeURIComponent(VIP_CONFIG.versaoDados || '1')}`;
 
@@ -77,9 +109,11 @@ Obs.demo = (function () {
   }
 
   function preparar(item, pesquisadores) {
+    const temasItem = temasDoItem(item);
     const pronto = {
       ...item,
-      tema: tema(item),
+      temas: temasItem,
+      tema: temasItem[0],
       status: status(item.status ?? item.ativo),
       areas_lista: lista(item.areas),
       tecnicas_lista: lista(item.tecnicas),
@@ -141,9 +175,15 @@ Obs.demo = (function () {
     const laboratoriosVip = vip.laboratorios.map((l) => preparar({
       ...l, id: `vip:lab:${l.id}`, id_origem: String(l.id), laboratorio_id: String(l.id), fonte: 'vip', tipo: 'laboratorio',
     }, pesquisadores));
-    const equipamentosVip = vip.equipamentos.map((e) => preparar({
-      ...e, id: `vip:equip:${e.id}`, id_origem: String(e.id), fonte: 'vip', tipo: 'equipamento',
-    }, pesquisadores));
+    // Como no PNIPE, o equipamento sem áreas/técnicas próprias herda as do seu laboratório.
+    const labsVip = new Map(vip.laboratorios.map((l) => [String(l.id), l]));
+    const equipamentosVip = vip.equipamentos.map((e) => {
+      const lab = labsVip.get(String(e.laboratorio_id)) || {};
+      return preparar({
+        ...e, id: `vip:equip:${e.id}`, id_origem: String(e.id), fonte: 'vip', tipo: 'equipamento',
+        areas: e.areas || lab.areas, tecnicas: e.tecnicas || lab.tecnicas,
+      }, pesquisadores);
+    });
     cache = [...laboratoriosVip, ...equipamentosVip, ...laboratoriosPnipe, ...equipamentosPnipe]
       .map((item) => localizar(item, municipios));
     return cache;
@@ -227,13 +267,13 @@ Obs.demo = (function () {
       atual[item.fonte]++;
       if (item.cidade) atual.cidades.add(item.cidade);
       (item.areas_lista || []).forEach((area) => atual.areas.set(area, (atual.areas.get(area) || 0) + 1));
-      if (item.tipo === 'laboratorio') {
-        const valor = item.tema || 'outros';
+      // Um laboratório que atende a várias grandes áreas conta em cada uma delas.
+      if (item.tipo === 'laboratorio') (item.temas || ['outros']).forEach((valor) => {
         const rotulo = temas.find(([chave]) => chave === valor)?.[1] || 'Outras áreas';
         const grandeArea = atual.grandesAreas.get(valor) || { valor, rotulo, total: 0 };
         grandeArea.total += 1;
         atual.grandesAreas.set(valor, grandeArea);
-      }
+      });
       mapa.set(item.instituicao, atual);
     });
     return [...mapa.values()].map(({ cidades, areas, grandesAreas, ...item }) => ({
@@ -259,19 +299,43 @@ Obs.demo = (function () {
     const catalogo = await carregar();
     const baseDaFonte = fonte === 'todos' ? catalogo : catalogo.filter((i) => i.fonte === fonte);
     const instituicoesTodas = agregarInstituicoes(baseDaFonte);
-    let itens = baseDaFonte.filter((item) => {
-      if (tipo !== 'todos' && item.tipo !== tipo) return false;
+    // `ignorar` deixa um filtro de fora: as opções de "área de atuação" são calculadas com todos os
+    // outros filtros aplicados (grande área, painel, instituição...), então só aparecem combinações
+    // que existem nos dados; os blocos de quantidades ignoram só o painel (laboratório/equipamento).
+    const passa = (item, ignorar = '') => {
+      if (ignorar !== 'tipo' && tipo !== 'todos' && item.tipo !== tipo) return false;
       if (instituicao && item.instituicao !== instituicao) return false;
-      if (temaSelecionado && item.tema !== temaSelecionado) return false;
-      if (area && !item.areas_lista.some((v) => normalizar(v) === area)) return false;
-      if (tecnica && !item.tecnicas_lista.some((v) => normalizar(v) === tecnica)) return false;
-      if (situacao && item.status !== (situacao === 'inativo' ? 'I' : 'A')) return false;
+      if (ignorar !== 'tema' && temaSelecionado && !(item.temas || []).includes(temaSelecionado)) return false;
+      if (ignorar !== 'area' && area && !item.areas_lista.some((v) => normalizar(v) === area)) return false;
+      if (ignorar !== 'tecnica' && tecnica && !item.tecnicas_lista.some((v) => normalizar(v) === tecnica)) return false;
+      if (ignorar !== 'tipo' && situacao && item.status !== (situacao === 'inativo' ? 'I' : 'A')) return false;
       if (laboratorio && String(item.laboratorio_id || '') !== laboratorio) return false;
       if (cidade && normalizar(item.cidade) !== cidade) return false;
       if (territorio && item.territorio_id !== territorio) return false;
       return !busca || normalizar(textoBusca(item)).includes(busca);
-    });
+    };
+    let itens = baseDaFonte.filter((item) => passa(item));
     itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+    const semPainel = baseDaFonte.filter((item) => passa(item, 'tipo'));
+    const contar = (lista, condicao) => lista.reduce((soma, i) => soma + (condicao(i) ? 1 : 0), 0);
+    const labsResumo = semPainel.filter((i) => i.tipo === 'laboratorio');
+    const equipResumo = semPainel.filter((i) => i.tipo === 'equipamento');
+    const resumo = {
+      laboratorios: { total: labsResumo.length, vip: contar(labsResumo, (i) => i.fonte === 'vip'), pnipe: contar(labsResumo, (i) => i.fonte === 'pnipe'),
+        compartilhados: contar(labsResumo, (i) => i.compartilhado) },
+      equipamentos: { total: equipResumo.length, vip: contar(equipResumo, (i) => i.fonte === 'vip'), pnipe: contar(equipResumo, (i) => i.fonte === 'pnipe'),
+        ativos: contar(equipResumo, (i) => i.status !== 'I') },
+      instituicoes: { total: new Set(semPainel.map((i) => i.instituicao).filter(Boolean)).size,
+        vip: new Set(semPainel.filter((i) => i.fonte === 'vip').map((i) => i.instituicao).filter(Boolean)).size,
+        pnipe: new Set(semPainel.filter((i) => i.fonte === 'pnipe').map((i) => i.instituicao).filter(Boolean)).size },
+      municipios: { total: new Set(semPainel.map((i) => i.municipio_id || i.cidade).filter(Boolean)).size,
+        territorios: new Set(semPainel.map((i) => i.territorio_id).filter(Boolean)).size },
+    };
+    // Contagem da grande área considerando os demais filtros (inclui o painel atual).
+    const semTema = baseDaFonte.filter((item) => passa(item, 'tema'));
+    const totalPorTema = new Map();
+    semTema.forEach((i) => (i.temas || []).forEach((t) => totalPorTema.set(t, (totalPorTema.get(t) || 0) + 1)));
 
     const pontosPorLocal = new Map();
     itens.filter((i) => Number.isFinite(i.latitude) && Number.isFinite(i.longitude)).forEach((item) => {
@@ -304,11 +368,14 @@ Obs.demo = (function () {
       instituicoes: agregarInstituicoes(itens),
       arvore: montarArvore(itens, catalogo),
       kpi: { laboratorios, equipamentos, fontes: new Set(itens.map((i) => i.fonte)).size, instituicoes: new Set(itens.map((i) => i.instituicao)).size },
+      resumo,
       porFonte: { vip: itens.filter((i) => i.fonte === 'vip').length, pnipe: itens.filter((i) => i.fonte === 'pnipe').length },
       filtros: {
         instituicoes: instituicoesTodas,
-        temas: temas.map(([valor, rotulo]) => ({ valor, rotulo })).concat({ valor: 'outros', rotulo: 'Outras áreas' }),
-        areas: opcoesFrequentes(baseDaFonte, 'areas_lista'), tecnicas: opcoesFrequentes(baseDaFonte, 'tecnicas_lista'),
+        temas: temas.map(([valor, rotulo]) => ({ valor, rotulo })).concat({ valor: 'outros', rotulo: 'Outras áreas' })
+          .map((t) => ({ ...t, total: totalPorTema.get(t.valor) || 0 })),
+        areas: opcoesFrequentes(baseDaFonte.filter((item) => passa(item, 'area')), 'areas_lista'),
+        tecnicas: opcoesFrequentes(baseDaFonte.filter((item) => passa(item, 'tecnica')), 'tecnicas_lista'),
       },
       avisos: [],
     };
