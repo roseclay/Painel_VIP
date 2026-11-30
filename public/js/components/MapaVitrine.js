@@ -1,7 +1,7 @@
 // Mapa municipal adaptado do componente utilizado no eixo temático de Energia.
 // O contorno da Bahia é o mesmo; aqui a intensidade representa a quantidade de
 // laboratórios e equipamentos do VIP/PNIPE em cada município.
-function MapaVitrine({ pontos, municipios: resumoMunicipios, aoAbrirMunicipio }) {
+function MapaVitrine({ pontos, municipios: resumoMunicipios, arvore, aoAbrirMunicipio, aoAbrirItem, aoFiltrar }) {
   const { useEffect, useMemo, useRef, useState } = React;
   const [geojson, setGeojson] = useState(null);
   const [erro, setErro] = useState(null);
@@ -144,6 +144,7 @@ function MapaVitrine({ pontos, municipios: resumoMunicipios, aoAbrirMunicipio })
   if (!mapa) return <EstadoVazio titulo="Carregando mapa da Bahia…" />;
 
   const municipioAtivo = municipioEmFoco || municipioSelecionado;
+  const ramoSelecionado = municipioSelecionado ? noDoMunicipio(arvore, municipioSelecionado.id) : null;
   const nivelZoom = mapa.largura / visao.largura;
   function limitarVisao(proxima) {
     const largura = Math.max(mapa.largura / 8, Math.min(mapa.largura, proxima.largura));
@@ -199,7 +200,7 @@ function MapaVitrine({ pontos, municipios: resumoMunicipios, aoAbrirMunicipio })
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 p-4 sm:p-5">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#57269b]">Painel 4</p>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#57269b]">Painel 5</p>
         <h2 className="mt-1 text-2xl font-bold text-slate-900">Mapa da infraestrutura</h2>
         <p className="mt-1 text-sm text-slate-500">{Obs.formato.numero(mapa.totalRegistros)} registros em {Obs.formato.numero(mapa.comInfraestrutura.length)} municípios baianos, considerando os filtros selecionados.</p>
       </div>
@@ -215,8 +216,10 @@ function MapaVitrine({ pontos, municipios: resumoMunicipios, aoAbrirMunicipio })
             onPointerDown={iniciarArraste} onPointerMove={mover} onPointerUp={terminar} onPointerCancel={terminar}>
             {mapa.municipios.map((m) => {
               const ativo = municipioAtivo?.id === m.id;
+              // Os demais municípios do mesmo território de identidade ganham contorno verde.
+              const mesmoTerritorio = !ativo && municipioAtivo && m.territorio === municipioAtivo.territorio;
               return <path key={m.id} d={m.caminho} fill={corMunicipio(m.total)} fillRule="evenodd"
-                stroke={ativo ? '#0f172a' : '#ffffff'} strokeWidth={ativo ? 1.8 : 0.55} vectorEffect="non-scaling-stroke"
+                stroke={ativo ? '#0f172a' : mesmoTerritorio ? '#059669' : '#ffffff'} strokeWidth={ativo ? 1.8 : mesmoTerritorio ? 1.1 : 0.55} vectorEffect="non-scaling-stroke"
                 tabIndex={m.total ? 0 : undefined} className={m.total ? 'cursor-pointer transition-opacity hover:opacity-75 focus:outline-none' : ''}
                 aria-label={`${m.nome}: ${m.total} registros`} onMouseEnter={() => m.total && setMunicipioEmFoco(m)} onMouseLeave={() => m.total && setMunicipioEmFoco(null)}
                 onFocus={() => m.total && setMunicipioEmFoco(m)} onBlur={() => m.total && setMunicipioEmFoco(null)} onClick={() => m.total && setMunicipioSelecionado(m)}>
@@ -243,6 +246,18 @@ function MapaVitrine({ pontos, municipios: resumoMunicipios, aoAbrirMunicipio })
               </div></>
               : <p className="mt-1 text-sm text-slate-600">Passe o cursor ou toque em um município.</p>}
           </div>
+          {ramoSelecionado && <div className="mb-4 rounded-xl border border-slate-200 px-3 py-3">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Dentro de {ramoSelecionado.municipio.nome}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              <button type="button" onClick={() => aoFiltrar?.({ territorio: ramoSelecionado.territorio.id, territorioNome: ramoSelecionado.territorio.nome })}
+                className="font-semibold text-emerald-700 hover:underline">Território {ramoSelecionado.territorio.nome}</button>
+              {' › '}<span className="font-semibold text-slate-700">{ramoSelecionado.municipio.nome}</span>
+            </p>
+            <div className="mt-2 max-h-80 overflow-y-auto">
+              <ArvoreInfraestrutura nos={ramoSelecionado.municipio.filhos} contexto={{ cidade: ramoSelecionado.municipio.nome }}
+                aoAbrirItem={aoAbrirItem} aoFiltrar={aoFiltrar} />
+            </div>
+          </div>}
           <h3 className="mb-2 text-sm font-semibold text-slate-700">Quantidade de registros</h3>
           <div className="h-3 rounded-full bg-gradient-to-r from-[#e6f0fd] to-[#0d366b]" aria-hidden="true" />
           <div className="mt-1 flex justify-between text-xs text-slate-500"><span>1</span><span>{Obs.formato.numero(mapa.maximo)}</span></div>

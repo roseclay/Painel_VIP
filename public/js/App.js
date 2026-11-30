@@ -2,8 +2,9 @@ const SECOES = [
   { chave: 'laboratorios', numero: '1', rotulo: 'Laboratórios' },
   { chave: 'equipamentos', numero: '2', rotulo: 'Equipamentos' },
   { chave: 'instituicoes', numero: '3', rotulo: 'Instituições' },
-  { chave: 'mapa', numero: '4', rotulo: 'Mapa' },
-  { chave: 'usuarios', numero: '5', rotulo: 'Usuários' },
+  { chave: 'territorio', numero: '4', rotulo: 'Por território' },
+  { chave: 'mapa', numero: '5', rotulo: 'Mapa' },
+  { chave: 'usuarios', numero: '6', rotulo: 'Usuários' },
 ];
 
 function secaoDoHash() {
@@ -97,6 +98,24 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Aplica os filtros de um nível da árvore (território, município, instituição) e abre os laboratórios.
+  function filtrarPorNivel(filtrosDoNivel) {
+    setFiltros((atuais) => ({ ...atuais, territorio: '', territorioNome: '', cidade: '', instituicao: '',
+      laboratorio: '', laboratorioNome: '', status: '', ...filtrosDoNivel }));
+    setItemAberto(null);
+    setDados(null);
+    window.location.hash = 'laboratorios';
+    setSecaoAtiva('laboratorios');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function navegarPelaTrilha(passo, item) {
+    if (!passo.laboratorio) return filtrarPorNivel(passo.filtros);
+    const catalogo = await Obs.demo.carregar();
+    const lab = catalogo.find((i) => i.tipo === 'laboratorio' && i.fonte === item.fonte && String(i.laboratorio_id) === String(item.laboratorio_id));
+    if (lab) abrirItem(lab);
+  }
+
   function abrirEquipamentosDoLaboratorio(item) {
     setFiltros({ ...FILTROS_VITRINE_VAZIOS, fonte: item.fonte, instituicao: item.instituicao,
       laboratorio: String(item.id_origem), laboratorioNome: item.nome });
@@ -126,7 +145,7 @@ function App() {
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-purple-50 sm:text-base">Uma porta de entrada para descobrir laboratórios, equipamentos e competências, comparar VIP e PNIPE e encontrar oportunidades de uso compartilhado.</p>
         </div>
 
-        {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} /> : <>
+        {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} aoNavegarHierarquia={navegarPelaTrilha} /> : <>
           <FiltroVitrine filtros={filtros} opcoes={dados?.filtros || {}} aoMudar={setFiltros} mostrarSituacao={secaoAtiva === 'equipamentos'} modoUsuarios={secaoAtiva === 'usuarios'} />
           <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
             <MenuLateral secoes={SECOES} ativa={secaoAtiva} aoSelecionar={selecionarSecao} />
@@ -135,7 +154,8 @@ function App() {
               {!erro && secaoAtiva === 'laboratorios' && <SecaoVitrine dados={dados?.itens ? dados : null} carregando={carregando} aoAbrir={abrirItem} tipo="laboratorio" />}
               {!erro && secaoAtiva === 'equipamentos' && <SecaoVitrine dados={dados?.itens ? dados : null} carregando={carregando} aoAbrir={abrirItem} tipo="equipamento" />}
               {!erro && secaoAtiva === 'instituicoes' && <SecaoInstituicoes dados={dados?.instituicoes ? dados : null} carregando={carregando} aoSelecionar={selecionarInstituicao} aoSelecionarArea={selecionarAreaDaInstituicao} />}
-              {!erro && secaoAtiva === 'mapa' && (dados?.municipios ? <MapaVitrine pontos={dados.pontos || []} municipios={dados.municipios || []} aoAbrirMunicipio={abrirMunicipio} /> : <p className="text-sm text-slate-500">Carregando mapa…</p>)}
+              {!erro && secaoAtiva === 'territorio' && <SecaoArvore dados={dados?.kpi ? dados : null} carregando={carregando} aoAbrirItem={abrirItem} aoFiltrar={filtrarPorNivel} />}
+              {!erro && secaoAtiva === 'mapa' && (dados?.municipios ? <MapaVitrine pontos={dados.pontos || []} municipios={dados.municipios || []} arvore={dados.arvore} aoAbrirMunicipio={abrirMunicipio} aoAbrirItem={abrirItem} aoFiltrar={filtrarPorNivel} /> : <p className="text-sm text-slate-500">Carregando mapa…</p>)}
               {!erro && secaoAtiva === 'usuarios' && <SecaoUsuarios dados={dados?.usuarios ? dados : null} carregando={carregando} aoAbrirLaboratorio={abrirLaboratorioDoUsuario} />}
             </main>
           </div>
