@@ -21,8 +21,31 @@
         100% { transform: translateX(300%); }
       }
       .barra-carregamento { animation: vip-carregando 1.1s ease-in-out infinite; }
+      /* Fundo com fluxos de linhas (FundoFluxos.js): bem transparente e esmaecendo para baixo. */
+      .fundo-fluxos {
+        opacity: 0.3;
+        -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 85%);
+        mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 85%);
+      }
+      .fundo-fluxos-destaque {
+        opacity: 0.22;
+        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 35%, #000 100%);
+        mask-image: linear-gradient(to right, transparent 0%, #000 35%, #000 100%);
+      }
+      @keyframes fluxo-pulso {
+        from { stroke-dashoffset: 1000; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes fluxo-balanco {
+        from { transform: translateY(-9px); }
+        to { transform: translateY(9px); }
+      }
+      .fluxo-pulso { animation: fluxo-pulso linear infinite; stroke-opacity: 0.95; }
+      .fluxo-balanco { animation: fluxo-balanco ease-in-out infinite alternate; }
       @media (prefers-reduced-motion: reduce) {
         .barra-carregamento { animation-duration: 3s; }
+        .fluxo-pulso { display: none; }
+        .fluxo-balanco { animation: none; }
       }
     </style>
   </head>
@@ -41,6 +64,7 @@
     <script src="js/lib/esquema.js"></script>
     <!-- Componentes e App: JSX, transformado no navegador pelo Babel standalone. -->
     <script type="text/babel" data-presets="react" src="js/components/EstadoVazio.js"></script>
+    <script type="text/babel" data-presets="react" src="js/components/FundoFluxos.js?v=20261130b"></script>
     <script type="text/babel" data-presets="react" src="js/components/Header.js?v=20261130a"></script>
     <script type="text/babel" data-presets="react" src="js/components/Footer.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/Cartao.js"></script>
@@ -67,6 +91,6 @@
     <script type="text/babel" data-presets="react" src="js/components/CorrelacaoPnipe.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/LigacaoPnipe.js"></script>
     <script type="text/babel" data-presets="react" src="js/components/SecaoBanco.js"></script>
-    <script type="text/babel" data-presets="react" src="js/App.js?v=20261130e"></script>
+    <script type="text/babel" data-presets="react" src="js/App.js?v=20261130g"></script>
   </body>
 </html>
