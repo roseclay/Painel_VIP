@@ -7,7 +7,7 @@ window.VIP_CONFIG = {
   observatorioBase: 'https://observatoriocti.secti.ba.gov.br/simcc',
   // Fotografias públicas são servidas pela API oficial do SIMCC.
   observatorioApiBase: 'https://observatoriocti.secti.ba.gov.br/simcc/api',
-  versaoDados: '20261130a',
+  versaoDados: '20261130m',
   // A vitrine publicada usa os catálogos JSON de public/dados e não precisa de banco.
   // Altere para true apenas se houver uma API Node + SQL Server configurada no mesmo host.
   usarApiServidor: false,
