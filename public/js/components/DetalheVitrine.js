@@ -44,7 +44,7 @@ function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos }) {
   if (!item) return null;
   const baseObservatorio = VIP_CONFIG.observatorioBase.replace(/\/$/, '');
   const lattesId = item.pesquisador_lattes_id || (String(item.lattes || '').match(/\d{10,}/) || [])[0];
-  const perfilUrl = lattesId ? `${baseObservatorio}/researcher?lattes_id=${encodeURIComponent(lattesId)}` : null;
+  const perfilUrl = item.pesquisador_id ? `${baseObservatorio}/pesquisadores/${encodeURIComponent(item.pesquisador_id)}` : null;
   const apiBase = (VIP_CONFIG.observatorioApiBase || `${baseObservatorio}/api`).replace(/\/$/, '');
   const fotoPesquisador = lattesId && item.pesquisador_nome
     ? `${apiBase}/ResearcherData/Image?name=${encodeURIComponent(item.pesquisador_nome)}`

@@ -27,7 +27,7 @@ function SecaoUsuarios({ dados, carregando, aoAbrirLaboratorio }) {
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {dados.usuarios.map((usuario) => {
-          const perfilUrl = usuario.pesquisador_lattes_id ? `${perfilBase}/researcher?lattes_id=${encodeURIComponent(usuario.pesquisador_lattes_id)}` : null;
+          const perfilUrl = usuario.pesquisador_id ? `${perfilBase}/pesquisadores/${encodeURIComponent(usuario.pesquisador_id)}` : null;
           const fotoUrl = usuario.pesquisador_lattes_id && usuario.pesquisador_nome
             ? `${apiBase}/ResearcherData/Image?name=${encodeURIComponent(usuario.pesquisador_nome)}`
             : null;
