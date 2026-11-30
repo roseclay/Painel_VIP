@@ -40,7 +40,7 @@ function FormularioContato({ item }) {
   </form>;
 }
 
-function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos, aoNavegarHierarquia }) {
+function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos, aoNavegarHierarquia, aoVerNoMapa }) {
   if (!item) return null;
   const baseObservatorio = VIP_CONFIG.observatorioBase.replace(/\/$/, '');
   const lattesId = item.pesquisador_lattes_id || (String(item.lattes || '').match(/\d{10,}/) || [])[0];
@@ -81,6 +81,11 @@ function PainelDetalhe({ item, aoVoltar, aoVerEquipamentos, aoNavegarHierarquia 
         <div className="grid gap-5 md:grid-cols-2"><Etiquetas titulo="Áreas de atuação" itens={item.areas_lista} /><Etiquetas titulo="Principais técnicas" itens={item.tecnicas_lista} cor="cyan" /></div>
         <div className="flex flex-wrap gap-3">
           {item.tipo === 'laboratorio' && item.equipamentos > 0 && <button type="button" onClick={() => aoVerEquipamentos?.(item)} className="rounded-xl bg-[#57269b] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#451d7d]">Ver equipamentos deste laboratório ({Obs.formato.numero(item.equipamentos)}) →</button>}
+          {aoVerNoMapa && (item.coordenada_exata || item.municipio_id) && <button type="button" onClick={() => aoVerNoMapa(item)}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#0b7f8c] px-4 py-2.5 text-sm font-bold text-[#0b7f8c] hover:bg-cyan-50"
+            title={item.coordenada_exata ? 'Aproxima o mapa até o endereço' : 'Endereço exato não cadastrado: o mapa mostra o município'}>
+            <IconeMenu nome="mapa" /> {item.coordenada_exata ? 'Ver no mapa' : `Ver ${item.cidade} no mapa`}
+          </button>}
           {(item.url || item.website) && <a href={item.url || (/^https?:/i.test(item.website) ? item.website : `https://${item.website}`)} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl border border-[#57269b] px-4 py-2.5 text-sm font-bold text-[#57269b] hover:bg-purple-50">Consultar registro de origem ↗</a>}
         </div>
       </div>

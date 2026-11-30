@@ -18,11 +18,26 @@ const titulo = (texto) => String(texto || '').toLowerCase().split(/\s+/)
   })
   .join(' ');
 
-const municipios = mapa.features.map(({ properties: p }) => ({
+// Retângulo envolvente [oeste, sul, leste, norte], usado para conferir se a coordenada de um
+// laboratório cai mesmo no seu município (há geocodificações erradas no PNIPE).
+function caixa(geometria) {
+  let oeste = Infinity; let sul = Infinity; let leste = -Infinity; let norte = -Infinity;
+  const visitar = (c) => {
+    if (typeof c[0] === 'number') {
+      oeste = Math.min(oeste, c[0]); leste = Math.max(leste, c[0]);
+      sul = Math.min(sul, c[1]); norte = Math.max(norte, c[1]);
+    } else c.forEach(visitar);
+  };
+  visitar(geometria.coordinates);
+  return [oeste, sul, leste, norte].map((v) => Number(v.toFixed(4)));
+}
+
+const municipios = mapa.features.map(({ properties: p, geometry }) => ({
   id: String(p.id),
   nome: p.name,
   territorio_id: String(p.territorio_id),
   territorio: titulo(p.territorio_identidade),
+  caixa: caixa(geometry),
 })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
 fs.writeFileSync(path.join(pasta, 'municipios.json'), `${JSON.stringify({

@@ -39,6 +39,8 @@ function App() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [itemAberto, setItemAberto] = useState(null);
+  // Pedido de "Ver no mapa" vindo da ficha; o mapa voa até o endereço e depois limpa o pedido.
+  const [focoMapa, setFocoMapa] = useState(null);
   // Últimas opções de filtro e último resumo recebidos: continuam na tela enquanto uma nova
   // consulta carrega, para os seletores não "esvaziarem" (causa do filtro que parecia falhar).
   const ultimasOpcoes = useRef({ vitrine: {}, usuarios: {} });
@@ -118,6 +120,23 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Os balões do mapa só conhecem o id do laboratório; a ficha completa vem do catálogo.
+  async function abrirItemPorId(id) {
+    const catalogo = await Obs.demo.carregar();
+    const item = catalogo.find((i) => i.id === id);
+    if (item) abrirItem(item);
+  }
+
+  function verNoMapa(item) {
+    const labId = item.tipo === 'laboratorio' ? item.id : `${item.fonte}:lab:${item.laboratorio_id}`;
+    setFocoMapa({ latitude: item.latitude, longitude: item.longitude, coordenada_exata: item.coordenada_exata,
+      municipio_id: item.municipio_id, labId });
+    setItemAberto(null);
+    setDados(null);
+    window.location.hash = 'mapa';
+    setSecaoAtiva('mapa');
+  }
+
   function abrirMunicipio(nome, secao) {
     setFiltros((atuais) => ({ ...atuais, cidade: nome, ...(secao === 'laboratorios' ? { status: '' } : {}) }));
     selecionarSecao(secao);
@@ -188,7 +207,7 @@ function App() {
             </div>
           </div>
 
-        {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} aoNavegarHierarquia={navegarPelaTrilha} /> : <>
+        {itemAberto ? <PainelDetalhe item={itemAberto} aoVoltar={voltarDoDetalhe} aoVerEquipamentos={abrirEquipamentosDoLaboratorio} aoNavegarHierarquia={navegarPelaTrilha} aoVerNoMapa={verNoMapa} /> : <>
           <FiltroVitrine filtros={filtros} opcoes={dados?.filtros || ultimasOpcoes.current[modoOpcoes]} aoMudar={setFiltros} mostrarSituacao={secaoAtiva === 'equipamentos'} modoUsuarios={secaoAtiva === 'usuarios'} />
           {secaoAtiva !== 'usuarios' && <div className="mt-6"><BlocosResumo resumo={dados?.resumo || ultimoResumo.current} ativa={secaoAtiva} carregando={carregando} aoSelecionar={selecionarSecao} /></div>}
           <div className="mt-6 min-w-0">
@@ -198,7 +217,9 @@ function App() {
               {!erro && secaoAtiva === 'equipamentos' && <SecaoVitrine dados={dados?.itens ? dados : null} carregando={carregando} aoAbrir={abrirItem} tipo="equipamento" />}
               {!erro && secaoAtiva === 'instituicoes' && <SecaoInstituicoes dados={dados?.instituicoes ? dados : null} carregando={carregando} aoSelecionar={selecionarInstituicao} aoSelecionarArea={selecionarAreaDaInstituicao} />}
               {!erro && secaoAtiva === 'territorio' && <SecaoArvore dados={dados?.kpi ? dados : null} carregando={carregando} aoAbrirItem={abrirItem} aoFiltrar={filtrarPorNivel} />}
-              {!erro && secaoAtiva === 'mapa' && (dados?.municipios ? <MapaVitrine pontos={dados.pontos || []} municipios={dados.municipios || []} arvore={dados.arvore} aoAbrirMunicipio={abrirMunicipio} aoAbrirItem={abrirItem} aoFiltrar={filtrarPorNivel} /> : <p className="text-sm text-slate-500">Carregando mapa…</p>)}
+              {!erro && secaoAtiva === 'mapa' && (dados?.municipios ? <MapaVitrine pontos={dados.pontos || []} municipios={dados.municipios || []} arvore={dados.arvore} semLocalizacao={dados.semLocalizacao}
+                foco={focoMapa} aoFocoAplicado={() => setFocoMapa(null)} aoAbrirMunicipio={abrirMunicipio} aoAbrirItem={abrirItem}
+                aoAbrirItemPorId={abrirItemPorId} aoFiltrar={filtrarPorNivel} /> : <p className="text-sm text-slate-500">Carregando mapa…</p>)}
               {!erro && secaoAtiva === 'usuarios' && <SecaoUsuarios dados={dados?.usuarios ? dados : null} carregando={carregando} aoAbrirLaboratorio={abrirLaboratorioDoUsuario} />}
             </main>
           </div>

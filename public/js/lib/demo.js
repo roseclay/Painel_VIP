@@ -195,11 +195,24 @@ Obs.demo = (function () {
     return normalizar(nome).replace(/^bahia\s*-\s*/, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  // Só consideramos exata a coordenada que cai dentro do retângulo do próprio município
+  // (com folga de ~3 km). Há registros em (0, 0), em São Paulo, em Manaus etc.: esses não
+  // são colocados no mapa como se fossem a localização real.
+  function coordenadaNoMunicipio(item, municipio) {
+    const lat = Number(item.latitude);
+    const lon = Number(item.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0) || !municipio?.caixa) return false;
+    const [oeste, sul, leste, norte] = municipio.caixa;
+    const folga = 0.03;
+    return lon >= oeste - folga && lon <= leste + folga && lat >= sul - folga && lat <= norte + folga;
+  }
+
   function localizar(item, municipios) {
     const municipio = municipios.get(chaveMunicipio(item.cidade));
-    if (!municipio) return item;
+    if (!municipio) return { ...item, coordenada_exata: false };
     return { ...item, cidade: municipio.nome, municipio_id: municipio.id,
-      territorio_id: municipio.territorio_id, territorio: municipio.territorio };
+      territorio_id: municipio.territorio_id, territorio: municipio.territorio,
+      coordenada_exata: coordenadaNoMunicipio(item, municipio) };
   }
 
   // Árvore Território de identidade → Município → Instituição → Laboratório → Equipamento.
@@ -337,19 +350,37 @@ Obs.demo = (function () {
     const totalPorTema = new Map();
     semTema.forEach((i) => (i.temas || []).forEach((t) => totalPorTema.set(t, (totalPorTema.get(t) || 0) + 1)));
 
+    // Pontos do mapa: um por endereço (coordenada + instituição), com a lista dos laboratórios
+    // daquele endereço e quantos equipamentos de cada um passam nos filtros.
+    const labsDoCatalogo = new Map(catalogo.filter((i) => i.tipo === 'laboratorio').map((i) => [`${i.fonte}:${i.laboratorio_id}`, i]));
     const pontosPorLocal = new Map();
-    itens.filter((i) => Number.isFinite(i.latitude) && Number.isFinite(i.longitude)).forEach((item) => {
-      const chave = `${item.latitude.toFixed(5)}:${item.longitude.toFixed(5)}:${item.instituicao}`;
+    let semLocalizacao = 0;
+    itens.forEach((item) => {
+      if (!item.coordenada_exata) { if (item.tipo === 'laboratorio') semLocalizacao += 1; return; }
+      const lat = Number(item.latitude);
+      const lon = Number(item.longitude);
+      const chave = `${lat.toFixed(5)}:${lon.toFixed(5)}:${item.instituicao}`;
       const ponto = pontosPorLocal.get(chave) || {
-        id: chave, nome: item.laboratorio || item.nome, instituicao: item.instituicao, cidade: item.cidade,
-        latitude: item.latitude, longitude: item.longitude, total: 0, laboratorios: 0, equipamentos: 0, fontes: new Set(),
+        id: chave, instituicao: item.instituicao, instituicao_nome: item.instituicao_nome, cidade: item.cidade,
+        municipio_id: item.municipio_id, territorio: item.territorio, endereco: '', latitude: lat, longitude: lon,
+        laboratorios: 0, equipamentos: 0, fontes: new Set(), labs: new Map(),
       };
-      ponto.total++;
-      ponto[item.tipo === 'laboratorio' ? 'laboratorios' : 'equipamentos']++;
+      const chaveLab = `${item.fonte}:${item.laboratorio_id || item.id_origem}`;
+      const labItem = item.tipo === 'laboratorio' ? item : labsDoCatalogo.get(chaveLab);
+      if (!ponto.labs.has(chaveLab)) {
+        ponto.labs.set(chaveLab, { id: labItem?.id || null, nome: labItem?.nome || item.laboratorio || 'Laboratório',
+          fonte: item.fonte, local: labItem?.local || '', equipamentos: 0, compartilhado: !!labItem?.compartilhado });
+        ponto.laboratorios += 1;
+      }
+      if (item.tipo === 'equipamento') { ponto.labs.get(chaveLab).equipamentos += 1; ponto.equipamentos += 1; }
+      if (!ponto.endereco && labItem?.endereco) ponto.endereco = labItem.endereco;
       ponto.fontes.add(item.fonte);
       pontosPorLocal.set(chave, ponto);
     });
-    const pontos = [...pontosPorLocal.values()].map(({ fontes, ...p }) => ({ ...p, fonte: fontes.size > 1 ? 'ambas' : [...fontes][0] }));
+    const pontos = [...pontosPorLocal.values()].map(({ fontes, labs, ...p }) => ({
+      ...p, total: p.laboratorios + p.equipamentos, fonte: fontes.size > 1 ? 'ambas' : [...fontes][0],
+      labs: [...labs.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    }));
     const municipiosPorNome = new Map();
     itens.forEach((item) => {
       if (!item.cidade) return;
@@ -363,7 +394,7 @@ Obs.demo = (function () {
     const laboratorios = itens.filter((i) => i.tipo === 'laboratorio').length;
     const equipamentos = itens.length - laboratorios;
     return {
-      total: itens.length, exibidos: Math.min(limite, itens.length), itens: itens.slice(0, limite), pontos, municipios,
+      total: itens.length, exibidos: Math.min(limite, itens.length), itens: itens.slice(0, limite), pontos, municipios, semLocalizacao,
       itemPorId: Object.fromEntries(itens.slice(0, limite).map((i) => [i.id, i])),
       instituicoes: agregarInstituicoes(itens),
       arvore: montarArvore(itens, catalogo),
